@@ -272,6 +272,8 @@ public class PropertyController {
         view.scrollPaneProperties.getVerticalScrollBar().setUnitIncrement(16);
         view.scrollPaneProperties.setVerticalScrollBarPolicy(javax.swing.ScrollPaneConstants.VERTICAL_SCROLLBAR_ALWAYS);
         
+        view.scrollPaneProperties.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        
         view.setTitle("SmartRent - Renter Dashboard");
         view.setSize(1280, 800);
         view.setPreferredSize(new Dimension(1280, 800));
@@ -314,7 +316,6 @@ public class PropertyController {
         }
         
         String bedrooms = view.cmbBedrooms.getSelectedItem().toString();
-        if (bedrooms.equals("4+")) bedrooms = "4";
         
         String propertyType = view.cmbPropertyType.getSelectedItem().toString();
         if (propertyType.equals("Any")) propertyType = "";
@@ -332,19 +333,9 @@ public class PropertyController {
         }
         
         if (properties == null || properties.isEmpty()) {
+            properties = new java.util.ArrayList<>();
             if (hasFilters) {
-                properties = new java.util.ArrayList<>();
                 JOptionPane.showMessageDialog(view, "No properties found matching your search criteria.", "No Results", JOptionPane.INFORMATION_MESSAGE);
-            } else {
-                properties = new java.util.ArrayList<>();
-                Property d1 = new Property(); d1.setPropertyId(1); d1.setTitle("Lakeside Apartment"); d1.setAddress("Mumbai"); d1.setMonthlyRent(45000.0); d1.setAvgRating(4.5); properties.add(d1);
-                Property d2 = new Property(); d2.setPropertyId(2); d2.setTitle("Greenview Villa"); d2.setAddress("Bangalore"); d2.setMonthlyRent(60000.0); d2.setAvgRating(4.8); properties.add(d2);
-                Property d3 = new Property(); d3.setPropertyId(3); d3.setTitle("Urban Loft"); d3.setAddress("Delhi"); d3.setMonthlyRent(38000.0); d3.setAvgRating(3.9); properties.add(d3);
-                Property d4 = new Property(); d4.setPropertyId(4); d4.setTitle("Sunset Hills House"); d4.setAddress("Pune"); d4.setMonthlyRent(55000.0); d4.setAvgRating(4.2); properties.add(d4);
-                Property d5 = new Property(); d5.setPropertyId(5); d5.setTitle("Palmview House"); d5.setAddress("Goa"); d5.setMonthlyRent(32000.0); d5.setAvgRating(4.0); properties.add(d5);
-                Property d6 = new Property(); d6.setPropertyId(6); d6.setTitle("Cityscape Studio"); d6.setAddress("Hyderabad"); d6.setMonthlyRent(25000.0); d6.setAvgRating(3.7); properties.add(d6);
-                Property d7 = new Property(); d7.setPropertyId(7); d7.setTitle("Maplewood Residence"); d7.setAddress("Chennai"); d7.setMonthlyRent(70000.0); d7.setAvgRating(4.6); properties.add(d7);
-                Property d8 = new Property(); d8.setPropertyId(8); d8.setTitle("Cozy Cottage"); d8.setAddress("Jaipur"); d8.setMonthlyRent(28000.0); d8.setAvgRating(4.1); properties.add(d8);
             }
         }
         
@@ -354,8 +345,14 @@ public class PropertyController {
         view.pnlCard4.setVisible(false);
         view.getPnlCard5().setVisible(false);
         view.getPnlCard6().setVisible(false);
+        removeExtraComponents(view.pnlPropertiesGrid);
+        if (properties.isEmpty()) {
+            JLabel lblEmpty = new JLabel("No properties are available right now.  ");
+            lblEmpty.setFont(new Font("Segoe UI", Font.ITALIC, 14));
+            addExtraComponent(view.pnlPropertiesGrid, lblEmpty);
+        }
         
-        int count = Math.min(properties.size(), 6);
+        int count = properties.size();
         for (int i = 0; i < count; i++) {
             Property p = properties.get(i);
             if (i == 0) configureCard(view, view.pnlCard1, p);
@@ -364,6 +361,11 @@ public class PropertyController {
             else if (i == 3) configureCard(view, view.pnlCard4, p);
             else if (i == 4) configureCard(view, view.getPnlCard5(), p);
             else if (i == 5) configureCard(view, view.getPnlCard6(), p);
+            else {
+                view.PropertyCardRenter extra = new view.PropertyCardRenter();
+                addExtraComponent(view.pnlPropertiesGrid, extra);
+                configureCard(view, extra, p);
+            }
         }
         
         int containerWidth = view.pnlPropertiesGrid.getWidth();
@@ -383,29 +385,50 @@ public class PropertyController {
         view.pnlPropertiesGrid.repaint();
     }
 
+    // Cards beyond the six built into the form are added here and cleared on every reload
+    static void addExtraComponent(JPanel grid, javax.swing.JComponent component) {
+        component.putClientProperty("extraCard", Boolean.TRUE);
+        grid.add(component);
+    }
+
+    static void removeExtraComponents(JPanel grid) {
+        for (Component c : grid.getComponents()) {
+            if (c instanceof javax.swing.JComponent
+                    && ((javax.swing.JComponent) c).getClientProperty("extraCard") != null) {
+                grid.remove(c);
+            }
+        }
+    }
+
     private void configureCard(view.RenterDashboardView view, view.PropertyCardRenter card, Property p) {
         card.setPropertyData(
             p,
             e -> {
                 SavedPropertyController savedPropCtrl = new SavedPropertyController();
-                if (savedPropCtrl.saveProperty(p.getPropertyId())) {
-                    JOptionPane.showMessageDialog(view, "Property saved!");
-                }
+                JOptionPane.showMessageDialog(view, savedPropCtrl.savePropertyWithMessage(p.getPropertyId()));
             },
             e -> {
                 new view.ApplicationFormView(p.getPropertyId()).setVisible(true);
+                view.dispose();
             }
         );
         card.setVisible(true);
         card.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
-        card.addMouseListener(new java.awt.event.MouseAdapter() {
+        // Cards are reused on every search, so drop the previous property's click handler
+        java.awt.event.MouseListener previous = (java.awt.event.MouseListener) card.getClientProperty("detailListener");
+        if (previous != null) {
+            card.removeMouseListener(previous);
+        }
+        java.awt.event.MouseAdapter detailListener = new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getSource() == card) {
                     openPropertyDetail(view, p.getPropertyId());
                 }
             }
-        });
+        };
+        card.addMouseListener(detailListener);
+        card.putClientProperty("detailListener", detailListener);
     }
 
     public void navigateToDashboard(RenterDashboardView view) {
@@ -797,10 +820,9 @@ public class PropertyController {
             
             view.btnSave.setText("Update Property");
             
-            if (p.getPrimaryImagePath() != null && !p.getPrimaryImagePath().isEmpty()) {
-                view.getSelectedImagePaths().clear();
-                view.getSelectedImagePaths().add(p.getPrimaryImagePath());
-            }
+            // Load every photo, otherwise saving the edit would drop all but the first
+            view.getSelectedImagePaths().clear();
+            view.getSelectedImagePaths().addAll(propertyDAO.getPropertyImages(loadedPropertyId));
             refreshImagePreviews(view);
         }
     }
@@ -955,6 +977,10 @@ public class PropertyController {
     // ===== PropertyDetailView management =====
 
     public void openPropertyDetail(javax.swing.JFrame parentView, int propertyId) {
+        if (getPropertyById(propertyId) == null) {
+            JOptionPane.showMessageDialog(parentView, "This property is no longer available.");
+            return;
+        }
         PropertyDetailView detailView = new PropertyDetailView();
         initPropertyDetail(detailView, propertyId);
         detailView.setVisible(true);
@@ -988,6 +1014,8 @@ public class PropertyController {
         view.lblTitle.setText(p.getTitle());
         view.lblAddress.setText("\uD83D\uDCCD " + p.getAddress());
         view.lblPropertyType.setText(p.getPropertyType() != null ? p.getPropertyType() : "N/A");
+        view.lblBedIcon.setVisible(false); // "Bed"/"Bath" overlapped the counts beside them
+        view.lblBathIcon.setVisible(false);
         view.lblBedrooms.setText(p.getBedrooms() + " Bedrooms");
         view.lblBathrooms.setText(p.getBathrooms() + " Bathrooms");
         view.lblRent.setText("Rs. " + String.format("%,.0f", p.getMonthlyRent()) + " / month");
@@ -1009,6 +1037,9 @@ public class PropertyController {
         if (!imageList.isEmpty()) {
             showImage(view, imageList, 0);
             view.lblImageCounter.setText("1 / " + imageList.size());
+        } else {
+            showImage(view, List.of(""), 0);
+            view.lblImageCounter.setText("No photos");
         }
 
         // Set up thumbnails
@@ -1057,9 +1088,7 @@ public class PropertyController {
         });
         view.btnSave.addActionListener(e -> {
             SavedPropertyController savedCtrl = new SavedPropertyController();
-            if (savedCtrl.saveProperty(propertyId)) {
-                javax.swing.JOptionPane.showMessageDialog(view, "Property saved!");
-            }
+            javax.swing.JOptionPane.showMessageDialog(view, savedCtrl.savePropertyWithMessage(propertyId));
         });
         view.btnBack.addActionListener(e -> {
             new RenterDashboardView().setVisible(true);
@@ -1120,7 +1149,7 @@ public class PropertyController {
                 view.lblMainImage.setIcon(new javax.swing.ImageIcon(img));
                 view.lblMainImage.setText("");
             } else {
-                java.net.URL imgUrl = getClass().getResource("/Images/Gemini_Generated_Image_enyzbenyzbe.png");
+                java.net.URL imgUrl = getClass().getResource("/Images/Gemini_Generated_Image_enyzbenyzbenyzbe.png");
                 if (imgUrl != null) {
                     javax.swing.ImageIcon icon = new javax.swing.ImageIcon(imgUrl);
                     java.awt.Image img = icon.getImage().getScaledInstance(580, 340, java.awt.Image.SCALE_SMOOTH);
@@ -1142,7 +1171,7 @@ public class PropertyController {
             lbl.setIcon(new javax.swing.ImageIcon(img));
             lbl.setText("");
         } else {
-            java.net.URL imgUrl = getClass().getResource("/Images/Gemini_Generated_Image_enyzbenyzbe.png");
+            java.net.URL imgUrl = getClass().getResource("/Images/Gemini_Generated_Image_enyzbenyzbenyzbe.png");
             if (imgUrl != null) {
                 javax.swing.ImageIcon icon = new javax.swing.ImageIcon(imgUrl);
                 java.awt.Image img = icon.getImage().getScaledInstance(120, 70, java.awt.Image.SCALE_SMOOTH);

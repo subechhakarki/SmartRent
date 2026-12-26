@@ -173,11 +173,33 @@ public class UserDAO {
             stmt.setString(3, role);
             stmt.setString(4, status);
             stmt.setInt(5, userId);
-            return stmt.executeUpdate() > 0;
+            if (stmt.executeUpdate() == 0) {
+                return false;
+            }
+            ensureRoleRecord(conn, userId, role, status);
+            return true;
         } catch (SQLException e) {
             e.printStackTrace();
         }
         return false;
+    }
+
+    // Listings and leases reference property_owners, so a changed role needs its matching row
+    private void ensureRoleRecord(Connection conn, int userId, String role, String status) throws SQLException {
+        String query;
+        if ("PROPERTY_OWNER".equals(role)) {
+            query = "ACTIVE".equals(status)
+                    ? "INSERT INTO property_owners (owner_id, approval_status) VALUES (?, 'APPROVED') ON DUPLICATE KEY UPDATE approval_status = 'APPROVED'"
+                    : "INSERT IGNORE INTO property_owners (owner_id) VALUES (?)";
+        } else if ("RENTER".equals(role)) {
+            query = "INSERT IGNORE INTO renters (renter_id) VALUES (?)";
+        } else {
+            return;
+        }
+        try (PreparedStatement stmt = conn.prepareStatement(query)) {
+            stmt.setInt(1, userId);
+            stmt.executeUpdate();
+        }
     }
 
     public boolean createRenter(User user, String employmentStatus, double monthlyIncome) {

@@ -206,7 +206,7 @@ public class ApplicationFormView extends javax.swing.JFrame {
         if (step2View != null) {
             step2View.dispose();
         }
-        this.dispose();
+        applicationController.navigateToDashboard(this);
     }//GEN-LAST:event_btnCancelActionPerformed
 
     private void btnNavDashboardActionPerformed(java.awt.event.ActionEvent evt) {

@@ -18,7 +18,7 @@ public class AuthController {
     }
 
     public void login(LoginView view) {
-        String email = view.txtUsername.getText();
+        String email = view.txtUsername.getText().trim();
         String password = new String(view.txtPassword.getPassword());
 
         if (email.isEmpty() || email.equals("Enter your email") || password.isEmpty()) {
@@ -74,8 +74,14 @@ public class AuthController {
 
         // Check Lockout
         if (user.getLockedUntil() != null && user.getLockedUntil().after(new Date())) {
-            long remainingMinutes = (user.getLockedUntil().getTime() - System.currentTimeMillis()) / 60000;
+            long remainingMinutes = (user.getLockedUntil().getTime() - System.currentTimeMillis()) / 60000 + 1;
             return "Account locked. Try again in " + remainingMinutes + " minutes.";
+        }
+
+        // An expired lock starts a fresh set of attempts
+        if (user.getLockedUntil() != null) {
+            userDAO.resetLoginAttempts(user.getUserId());
+            user.setLoginAttempts(0);
         }
 
         // Check password (using BCrypt.checkpw with a plain text fallback)
@@ -119,6 +125,9 @@ public class AuthController {
 
     
     public String registerRenter(String fullName, String email, String password, String confirmPassword) {
+        if (password != null && !password.equals(confirmPassword)) {
+            return "Passwords do not match.";
+        }
         return registerRenter(fullName, email, "", password, "", 0.0);
     }
 

@@ -36,7 +36,8 @@ public class ApplicationController {
             return "Please select a move-in date.";
         }
         
-        if (moveInDate.before(new Date())) {
+        Date startOfToday = java.sql.Date.valueOf(java.time.LocalDate.now());
+        if (moveInDate.before(startOfToday)) {
             return "Move-in date cannot be in the past.";
         }
 
@@ -68,10 +69,13 @@ public class ApplicationController {
     public boolean approveApplication(int applicationId) {
         RentalApplication app = applicationDAO.getApplicationById(applicationId);
         if (app == null) return false;
+        if (!"SUBMITTED".equals(app.getAppStatus()) && !"UNDER_REVIEW".equals(app.getAppStatus())) return false;
 
         PropertyDAO propertyDAO = new PropertyDAO();
         Property prop = propertyDAO.getPropertyById(app.getPropertyId());
         if (prop == null) return false;
+        // Never lease the same property to two renters
+        if (!"AVAILABLE".equals(prop.getPropStatus())) return false;
 
         // Create the formal Lease
         Lease lease = new Lease();
@@ -197,6 +201,9 @@ public class ApplicationController {
             } else if ("APPROVED".equals(app.getAppStatus())) {
                 lblStatus.setBackground(new Color(64, 160, 69)); // Green
                 lblStatus.setText("Approved");
+            } else if ("WITHDRAWN".equals(app.getAppStatus())) {
+                lblStatus.setBackground(new Color(155, 170, 185)); // Gray
+                lblStatus.setText("Withdrawn");
             } else {
                 lblStatus.setBackground(new Color(210, 50, 50)); // Red
                 lblStatus.setText("Rejected");
@@ -231,9 +238,11 @@ public class ApplicationController {
                 btnApprove.addActionListener(e -> {
                     if (approveApplication(app.getApplicationId())) {
                         JOptionPane.showMessageDialog(view, "Application Approved.");
-                        loadApplications(view);
-                        loadStats(view);
+                    } else {
+                        JOptionPane.showMessageDialog(view, "Could not approve this application. The property may already be occupied.", "Error", JOptionPane.ERROR_MESSAGE);
                     }
+                    loadApplications(view);
+                    loadStats(view);
                 });
                 row.add(btnApprove);
                 btnX += 70;
@@ -341,6 +350,7 @@ public class ApplicationController {
 
     // ApplicationFormView & ApplicationFormStep2View methods
     public void initApplicationForm(ApplicationFormView view, int propertyId) {
+        view.lblMoveInDate.setText("Desired Move-in Date (YYYY-MM-DD)");
         LogoLoader.styleRenterSidebar(
                 view,
                 view.pnlSidebar,
@@ -383,12 +393,19 @@ public class ApplicationController {
         }
     }
 
+    // Strict parsing, so 2026-13-45 is rejected instead of rolling over to another date
+    private static Date parseMoveInDate(String dateStr) throws java.text.ParseException {
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd");
+        format.setLenient(false);
+        return format.parse(dateStr.trim());
+    }
+
     public void nextStep(ApplicationFormView view, int propertyId) {
         String dateStr = view.txtMoveInDate.getText();
         
         Date moveInDate = null;
         try {
-            moveInDate = new java.text.SimpleDateFormat("yyyy-MM-dd").parse(dateStr);
+            moveInDate = parseMoveInDate(dateStr);
         } catch (java.text.ParseException ex) {
             JOptionPane.showMessageDialog(view, "Invalid Move-in Date format. Use YYYY-MM-DD.");
             return;
@@ -448,7 +465,7 @@ public class ApplicationController {
         String dateStr = step1View.txtMoveInDate.getText();
         Date moveInDate = null;
         try {
-            moveInDate = new java.text.SimpleDateFormat("yyyy-MM-dd").parse(dateStr);
+            moveInDate = parseMoveInDate(dateStr);
         } catch (java.text.ParseException ex) {
             JOptionPane.showMessageDialog(step2View, "Invalid Move-in Date format. Use YYYY-MM-DD.");
             return;
@@ -466,6 +483,7 @@ public class ApplicationController {
         
         if (result.equals("SUCCESS")) {
             JOptionPane.showMessageDialog(step2View, "Application submitted successfully!");
+            new MyApplicationView().setVisible(true);
             step2View.dispose();
             step1View.dispose();
         } else {

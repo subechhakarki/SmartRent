@@ -29,7 +29,9 @@ CREATE TABLE users (
     phone          VARCHAR(20),
     login_attempts INT DEFAULT 0,
     locked_until   TIMESTAMP NULL,
-    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    otp_code       VARCHAR(6) DEFAULT NULL,
+    otp_expiry     TIMESTAMP NULL DEFAULT NULL
 );
 
 -- =====================

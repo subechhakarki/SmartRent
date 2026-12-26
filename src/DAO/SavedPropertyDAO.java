@@ -13,6 +13,20 @@ import java.util.List;
 
 public class SavedPropertyDAO {
 
+    public boolean isSaved(int renterId, int propertyId) {
+        Connection conn = mySQLConnection.getConnection();
+        if (conn == null) return false;
+        String query = "SELECT 1 FROM saved_properties WHERE renter_id = ? AND property_id = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(query)) {
+            stmt.setInt(1, renterId);
+            stmt.setInt(2, propertyId);
+            return stmt.executeQuery().next();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
     public boolean saveProperty(int renterId, int propertyId) {
         Connection conn = mySQLConnection.getConnection();
         if (conn == null) return true;
@@ -22,7 +36,7 @@ public class SavedPropertyDAO {
             stmt.setInt(2, propertyId);
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
-            // Might be a duplicate save, ignore or return false
+            e.printStackTrace();
         }
         return false;
     }

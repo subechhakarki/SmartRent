@@ -50,10 +50,11 @@ public class LeaseDAO {
         if (conn == null) {
             return list;
         }
-        String query = "SELECT l.*, p.title as property_title, u.full_name as renter_name " +
+        String query = "SELECT l.*, p.title as property_title, u.full_name as renter_name, o.full_name as owner_name " +
                        "FROM leases l " +
                        "JOIN properties p ON l.property_id = p.property_id " +
                        "JOIN users u ON l.renter_id = u.user_id " +
+                       "JOIN users o ON l.owner_id = o.user_id " +
                        "WHERE l.owner_id = ?";
         try (PreparedStatement stmt = conn.prepareStatement(query)) {
             stmt.setInt(1, ownerId);
@@ -73,10 +74,11 @@ public class LeaseDAO {
         if (conn == null) {
             return list;
         }
-        String query = "SELECT l.*, p.title as property_title, u.full_name as owner_name " +
+        String query = "SELECT l.*, p.title as property_title, u.full_name as owner_name, r.full_name as renter_name " +
                        "FROM leases l " +
                        "JOIN properties p ON l.property_id = p.property_id " +
                        "JOIN users u ON l.owner_id = u.user_id " +
+                       "JOIN users r ON l.renter_id = r.user_id " +
                        "WHERE l.renter_id = ?";
         try (PreparedStatement stmt = conn.prepareStatement(query)) {
             stmt.setInt(1, renterId);
