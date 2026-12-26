@@ -21,7 +21,6 @@ import view.OwnerRegistrationPage;
  * @author Bibek Bidari
  */
 public class OwnerRegistrationController {
-    private final OwnerRegistrationDAO ownerDao = new OwnerRegistrationDAO();
     private final OwnerRegistrationPage ownerView;
     public OwnerRegistrationController(OwnerRegistrationPage ownerView) {
         this.ownerView = ownerView;
@@ -61,13 +60,13 @@ public class OwnerRegistrationController {
                     return;
                 }
                 
-                boolean check = ownerDao.checkOwner(owner);
-                if (check) {
-                    JOptionPane.showMessageDialog(ownerView, "Owner already exists");
-                } else {
-                    ownerDao.createOwner(owner);
-                    JOptionPane.showMessageDialog(ownerView, "Account created successfully");
+                String result = new AuthController().registerOwner(
+                        owner.getFullName().trim(), owner.getEmail().trim(), owner.getPhoneNumber().trim(), password);
+                if ("SUCCESS".equals(result)) {
+                    JOptionPane.showMessageDialog(ownerView, "Account created successfully. An admin must approve it before you can log in.");
                     close();
+                } else {
+                    JOptionPane.showMessageDialog(ownerView, result, "Registration Error", JOptionPane.ERROR_MESSAGE);
                 }
             } catch (HeadlessException ex) {
                 System.out.println("Error adding owner: " + ex.getMessage());

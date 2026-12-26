@@ -26,6 +26,15 @@ public class SavedPropertyController {
         return savedPropertyDAO.saveProperty(currentUser.getUserId(), propertyId);
     }
 
+    /** Saves the property and returns the message to show the renter. */
+    public String savePropertyWithMessage(int propertyId) {
+        User currentUser = SessionService.getInstance().getCurrentUser();
+        if (currentUser != null && savedPropertyDAO.isSaved(currentUser.getUserId(), propertyId)) {
+            return "This property is already in your saved list.";
+        }
+        return saveProperty(propertyId) ? "Property saved!" : "Could not save this property. Please try again.";
+    }
+
     public boolean removeSavedProperty(int propertyId) {
         User currentUser = SessionService.getInstance().getCurrentUser();
         if (currentUser == null || !"RENTER".equals(currentUser.getRole())) {
@@ -93,8 +102,9 @@ public class SavedPropertyController {
         view.pnlCard4.setVisible(false);
         view.getPnlCard5().setVisible(false);
         view.getPnlCard6().setVisible(false);
+        PropertyController.removeExtraComponents(view.pnlGrid);
         
-        int count = Math.min(savedProps.size(), 6);
+        int count = savedProps.size();
         for (int i = 0; i < count; i++) {
             Property p = savedProps.get(i);
             if (i == 0) configureCard(view, view.pnlCard1, p);
@@ -103,6 +113,11 @@ public class SavedPropertyController {
             else if (i == 3) configureCard(view, view.pnlCard4, p);
             else if (i == 4) configureCard(view, view.getPnlCard5(), p);
             else if (i == 5) configureCard(view, view.getPnlCard6(), p);
+            else {
+                PropertyCardSaved extra = new PropertyCardSaved();
+                PropertyController.addExtraComponent(view.pnlGrid, extra);
+                configureCard(view, extra, p);
+            }
         }
         
         int containerWidth = view.pnlGrid.getWidth();
@@ -133,6 +148,7 @@ public class SavedPropertyController {
             },
             e -> {
                 new ApplicationFormView(p.getPropertyId()).setVisible(true);
+                view.dispose();
             }
         );
         card.setVisible(true);

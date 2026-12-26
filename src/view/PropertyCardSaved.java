@@ -19,7 +19,7 @@ public class PropertyCardSaved extends javax.swing.JPanel {
         lblTitle.setText(p.getTitle() != null ? p.getTitle() : "Unknown");
         lblLoc.setText(p.getAddress() != null ? p.getAddress() : "");
         
-        String priceText = "R.S  \u20b9" + String.format("%.0f", p.getMonthlyRent()) + "/month";
+        String priceText = "Rs. " + String.format("%.0f", p.getMonthlyRent()) + " / month";
         lblPrice.setText(priceText);
         
         if (p.getPrimaryImagePath() != null && !p.getPrimaryImagePath().isEmpty()) {
@@ -83,7 +83,7 @@ public class PropertyCardSaved extends javax.swing.JPanel {
         add(lblPrice);
         lblPrice.setBounds(15, 205, 240, 25);
 
-        btnRemove.setText("Removed from saved");
+        btnRemove.setText("Remove from saved");
         btnRemove.setFont(new java.awt.Font("Segoe UI", 0, 11)); // NOI18N
         btnRemove.setBackground(new java.awt.Color(231, 76, 60));
         btnRemove.setForeground(new java.awt.Color(255, 255, 255));

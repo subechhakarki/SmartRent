@@ -142,7 +142,7 @@ public class AdminController {
         
         for (User u : pending) {
             pendingUserIds.add(u.getUserId());
-            String regDate = u.getCreatedAt() != null ? u.getCreatedAt().toString() : "N/A";
+            String regDate = u.getCreatedAt() != null ? new java.text.SimpleDateFormat("MM/dd/yyyy").format(u.getCreatedAt()) : "N/A";
             if (regDate.length() > 10) {
                 regDate = regDate.substring(0, 10);
             }
@@ -292,7 +292,7 @@ public class AdminController {
             User owner = userDAO.getUserById(p.getOwnerId());
             String ownerName = owner != null ? owner.getFullName() : "Owner ID: " + p.getOwnerId();
             
-            String dateAdded = p.getCreatedAt() != null ? p.getCreatedAt().toString() : "N/A";
+            String dateAdded = p.getCreatedAt() != null ? new java.text.SimpleDateFormat("MM/dd/yyyy").format(p.getCreatedAt()) : "N/A";
             if (dateAdded.length() > 10) {
                 dateAdded = dateAdded.substring(0, 10);
             }
@@ -703,7 +703,11 @@ public class AdminController {
             String name = txtName.getText().trim();
             String email = txtEmail.getText().trim();
             String role = (String) cmbRole.getSelectedItem();
-            String status = "Active".equals(cmbStatus.getSelectedItem()) ? "ACTIVE" : "DEACTIVATED";
+            // Keep PENDING/REJECTED as they are unless the admin changed the status
+            String status = u.getUserStatus();
+            if (status == null || !statusStr.equals(cmbStatus.getSelectedItem())) {
+                status = "Active".equals(cmbStatus.getSelectedItem()) ? "ACTIVE" : "SUSPENDED";
+            }
 
             if (name.isEmpty() || email.isEmpty()) {
                 JOptionPane.showMessageDialog(dialog, "All fields are required.", "Error", JOptionPane.ERROR_MESSAGE);

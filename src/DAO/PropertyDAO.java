@@ -52,7 +52,8 @@ public class PropertyDAO {
         List<Property> list = new ArrayList<>();
         Connection conn = mySQLConnection.getConnection();
         if (conn == null) return list;
-        StringBuilder query = new StringBuilder("SELECT p.* FROM properties p WHERE p.prop_status = 'AVAILABLE'");
+        StringBuilder query = new StringBuilder("SELECT p.* FROM properties p WHERE p.prop_status = 'AVAILABLE'"
+                + " AND EXISTS (SELECT 1 FROM users u WHERE u.user_id = p.owner_id AND u.user_status = 'ACTIVE')");
 
         if (location != null && !location.trim().isEmpty()) {
             query.append(" AND p.address LIKE ?");
@@ -61,7 +62,7 @@ public class PropertyDAO {
             query.append(" AND p.monthly_rent BETWEEN ? AND ?");
         }
         if (bedrooms != null && !bedrooms.equals("Any")) {
-            query.append(" AND p.bedrooms = ?");
+            query.append(bedrooms.endsWith("+") ? " AND p.bedrooms >= ?" : " AND p.bedrooms = ?");
         }
         if (propertyType != null && !propertyType.trim().isEmpty()) {
             query.append(" AND p.property_type = ?");
@@ -78,7 +79,7 @@ public class PropertyDAO {
                 stmt.setDouble(paramIndex++, maxPrice);
             }
             if (bedrooms != null && !bedrooms.equals("Any")) {
-                stmt.setInt(paramIndex++, Integer.parseInt(bedrooms));
+                stmt.setInt(paramIndex++, Integer.parseInt(bedrooms.replace("+", "")));
             }
             if (propertyType != null && !propertyType.trim().isEmpty()) {
                 stmt.setString(paramIndex++, propertyType);
@@ -130,6 +131,7 @@ public class PropertyDAO {
                 p.setMonthlyRent(rs.getDouble("monthly_rent"));
                 p.setDeposit(rs.getDouble("deposit"));
                 p.setPropStatus(rs.getString("prop_status"));
+                p.setAvailableFrom(rs.getDate("available_from"));
                 p.setPrimaryImagePath(getPrimaryFromDbPath(rs.getString("image_path")));
                 p.setAvgRating(rs.getDouble("avg_rating"));
                 java.sql.Timestamp ts = rs.getTimestamp("created_at");
@@ -224,6 +226,7 @@ public class PropertyDAO {
                 p.setMonthlyRent(rs.getDouble("monthly_rent"));
                 p.setDeposit(rs.getDouble("deposit"));
                 p.setPropStatus(rs.getString("prop_status"));
+                p.setAvailableFrom(rs.getDate("available_from"));
                 p.setPrimaryImagePath(getPrimaryFromDbPath(rs.getString("image_path")));
                 p.setAvgRating(rs.getDouble("avg_rating"));
                 java.sql.Timestamp ts = rs.getTimestamp("created_at");
@@ -274,6 +277,7 @@ public class PropertyDAO {
                 p.setMonthlyRent(rs.getDouble("monthly_rent"));
                 p.setDeposit(rs.getDouble("deposit"));
                 p.setPropStatus(rs.getString("prop_status"));
+                p.setAvailableFrom(rs.getDate("available_from"));
                 p.setPrimaryImagePath(getPrimaryFromDbPath(rs.getString("image_path")));
                 p.setAvgRating(rs.getDouble("avg_rating"));
                 java.sql.Timestamp ts = rs.getTimestamp("created_at");

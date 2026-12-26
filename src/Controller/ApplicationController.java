@@ -20,6 +20,7 @@ public class ApplicationController {
 
     private ApplicationDAO applicationDAO;
     private UserDAO userDAO;
+    private final MessageController messageController = new MessageController();
 
     public ApplicationController() {
         this.applicationDAO = new ApplicationDAO();
@@ -36,7 +37,8 @@ public class ApplicationController {
             return "Please select a move-in date.";
         }
         
-        if (moveInDate.before(new Date())) {
+        Date startOfToday = java.sql.Date.valueOf(java.time.LocalDate.now());
+        if (moveInDate.before(startOfToday)) {
             return "Move-in date cannot be in the past.";
         }
 
@@ -68,10 +70,13 @@ public class ApplicationController {
     public boolean approveApplication(int applicationId) {
         RentalApplication app = applicationDAO.getApplicationById(applicationId);
         if (app == null) return false;
+        if (!"SUBMITTED".equals(app.getAppStatus()) && !"UNDER_REVIEW".equals(app.getAppStatus())) return false;
 
         PropertyDAO propertyDAO = new PropertyDAO();
         Property prop = propertyDAO.getPropertyById(app.getPropertyId());
         if (prop == null) return false;
+        // Never lease the same property to two renters
+        if (!"AVAILABLE".equals(prop.getPropStatus())) return false;
 
         // Create the formal Lease
         Lease lease = new Lease();
@@ -197,6 +202,9 @@ public class ApplicationController {
             } else if ("APPROVED".equals(app.getAppStatus())) {
                 lblStatus.setBackground(new Color(64, 160, 69)); // Green
                 lblStatus.setText("Approved");
+            } else if ("WITHDRAWN".equals(app.getAppStatus())) {
+                lblStatus.setBackground(new Color(155, 170, 185)); // Gray
+                lblStatus.setText("Withdrawn");
             } else {
                 lblStatus.setBackground(new Color(210, 50, 50)); // Red
                 lblStatus.setText("Rejected");
@@ -205,7 +213,7 @@ public class ApplicationController {
             row.add(lblStatus);
             
             // Actions
-            int btnX = 760;
+            int btnX = 748;
             
             // View Button
             JButton btnView = new JButton("View");
@@ -213,13 +221,13 @@ public class ApplicationController {
             btnView.setForeground(Color.WHITE);
             btnView.setFont(new Font("Segoe UI", Font.BOLD, 11));
             btnView.setMargin(new Insets(2,2,2,2));
-            btnView.setBounds(btnX, 15, 50, 30);
+            btnView.setBounds(btnX, 15, 42, 30);
             btnView.addActionListener(e -> {
                 java.util.Map<String, String> details = getApplicationDetailsMap(app);
                 new ApplicationDetailsView(details).setVisible(true);
             });
             row.add(btnView);
-            btnX += 55;
+            btnX += 46;
             
             if ("SUBMITTED".equals(app.getAppStatus())) {
                 JButton btnApprove = new JButton("Approve");
@@ -227,23 +235,25 @@ public class ApplicationController {
                 btnApprove.setForeground(Color.WHITE);
                 btnApprove.setFont(new Font("Segoe UI", Font.BOLD, 11));
                 btnApprove.setMargin(new Insets(2,2,2,2));
-                btnApprove.setBounds(btnX, 15, 65, 30);
+                btnApprove.setBounds(btnX, 15, 60, 30);
                 btnApprove.addActionListener(e -> {
                     if (approveApplication(app.getApplicationId())) {
                         JOptionPane.showMessageDialog(view, "Application Approved.");
-                        loadApplications(view);
-                        loadStats(view);
+                    } else {
+                        JOptionPane.showMessageDialog(view, "Could not approve this application. The property may already be occupied.", "Error", JOptionPane.ERROR_MESSAGE);
                     }
+                    loadApplications(view);
+                    loadStats(view);
                 });
                 row.add(btnApprove);
-                btnX += 70;
+                btnX += 64;
                 
                 JButton btnReject = new JButton("Reject");
                 btnReject.setBackground(new Color(210, 50, 50));
                 btnReject.setForeground(Color.WHITE);
                 btnReject.setFont(new Font("Segoe UI", Font.BOLD, 11));
                 btnReject.setMargin(new Insets(2,2,2,2));
-                btnReject.setBounds(btnX, 15, 55, 30);
+                btnReject.setBounds(btnX, 15, 50, 30);
                 btnReject.addActionListener(e -> {
                     String note = JOptionPane.showInputDialog(view, "Enter rejection reason:");
                     if (note != null && rejectApplication(app.getApplicationId(), note)) {
@@ -253,7 +263,8 @@ public class ApplicationController {
                     }
                 });
                 row.add(btnReject);
-            } else {
+                btnX += 54;
+            } else if (!"WITHDRAWN".equals(app.getAppStatus())) {
                 JButton btnEdit = new JButton("Edit");
                 btnEdit.setBackground(new Color(64, 160, 69));
                 btnEdit.setForeground(Color.WHITE);
@@ -261,10 +272,20 @@ public class ApplicationController {
                 btnEdit.setMargin(new Insets(2,2,2,2));
                 btnEdit.setBounds(btnX, 15, 50, 30);
                 btnEdit.addActionListener(e -> {
-                    JOptionPane.showMessageDialog(view, "Edit action coming soon!");
+                    editApplication(view, app);
                 });
                 row.add(btnEdit);
+                btnX += 54;
             }
+            
+            JButton btnChat = new JButton(messageController.getChatLabel(app.getRenterId()));
+            btnChat.setBackground(new Color(15, 60, 160));
+            btnChat.setForeground(Color.WHITE);
+            btnChat.setFont(new Font("Segoe UI", Font.BOLD, 11));
+            btnChat.setMargin(new Insets(2,2,2,2));
+            btnChat.setBounds(btnX, 15, 64, 30);
+            btnChat.addActionListener(e -> openChat(app.getRenterId(), app.getRenterName(), () -> loadApplications(view)));
+            row.add(btnChat);
             
             row.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(230, 230, 230)));
             view.pnlTableBody.add(row);
@@ -272,6 +293,86 @@ public class ApplicationController {
         
         view.pnlTableBody.revalidate();
         view.pnlTableBody.repaint();
+    }
+
+    private void openChat(int otherUserId, String otherUserName, Runnable onClose) {
+        MessagingView chat = new MessagingView(otherUserId, otherUserName);
+        chat.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                onClose.run(); // refresh the unread count
+            }
+        });
+        chat.setVisible(true);
+        onClose.run(); // opening the chat marks its messages as read
+    }
+
+    // Edit a decided application: the lease when approved, the decision when rejected
+    private void editApplication(OwnerDashboardView view, RentalApplication app) {
+        if ("APPROVED".equals(app.getAppStatus())) {
+            editLease(view, app);
+        } else {
+            editRejection(view, app);
+        }
+        loadApplications(view);
+        loadStats(view);
+    }
+
+    private void editRejection(OwnerDashboardView view, RentalApplication app) {
+        JTextField txtNote = new JTextField(app.getRejectionNote(), 25);
+        JCheckBox chkReopen = new JCheckBox("Move back to Pending so it can be reviewed again");
+        Object[] form = {"Rejection reason:", txtNote, chkReopen};
+        if (JOptionPane.showConfirmDialog(view, form, "Edit Application", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        boolean saved = chkReopen.isSelected()
+                ? applicationDAO.updateApplicationStatus(app.getApplicationId(), "SUBMITTED", "")
+                : applicationDAO.updateApplicationStatus(app.getApplicationId(), "REJECTED", txtNote.getText().trim());
+        JOptionPane.showMessageDialog(view, saved ? "Application updated." : "Failed to update the application.");
+    }
+
+    private void editLease(OwnerDashboardView view, RentalApplication app) {
+        User owner = SessionService.getInstance().getCurrentUser();
+        LeaseDAO leaseDAO = new LeaseDAO();
+        Lease lease = null;
+        for (Lease l : leaseDAO.getLeasesByOwner(owner.getUserId())) {
+            if (l.getApplicationId() == app.getApplicationId()) {
+                lease = l;
+            }
+        }
+        if (lease == null) {
+            JOptionPane.showMessageDialog(view, "No lease was found for this application.");
+            return;
+        }
+
+        JTextField txtEnd = new JTextField(new java.text.SimpleDateFormat("yyyy-MM-dd").format(lease.getEndDate()), 25);
+        JTextArea txtTerms = new JTextArea(lease.getTerms(), 5, 25);
+        txtTerms.setLineWrap(true);
+        txtTerms.setWrapStyleWord(true);
+        Object[] form = {"Lease end date (YYYY-MM-DD):", txtEnd, "Terms:", new JScrollPane(txtTerms)};
+        if (JOptionPane.showConfirmDialog(view, form, "Edit Lease", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        Date endDate;
+        try {
+            endDate = parseMoveInDate(txtEnd.getText());
+        } catch (java.text.ParseException ex) {
+            JOptionPane.showMessageDialog(view, "Invalid end date. Use YYYY-MM-DD.");
+            return;
+        }
+        if (!endDate.after(lease.getStartDate())) {
+            JOptionPane.showMessageDialog(view, "The lease must end after it starts.");
+            return;
+        }
+        if (!leaseDAO.updateLeaseTerms(lease.getLeaseId(), owner.getUserId(), endDate, txtTerms.getText().trim())) {
+            JOptionPane.showMessageDialog(view, "Failed to update the lease.");
+            return;
+        }
+        lease.setEndDate(endDate);
+        lease.setTerms(txtTerms.getText().trim());
+        boolean pdfSaved = LeaseController.generateLeasePDF(lease, "leases/Lease_Agreement_" + lease.getLeaseId() + ".pdf");
+        JOptionPane.showMessageDialog(view, pdfSaved ? "Lease updated." : "Lease updated, but its PDF copy could not be saved.");
     }
 
     public java.util.Map<String, String> getApplicationDetailsMap(Model.RentalApplication app) {
@@ -306,6 +407,12 @@ public class ApplicationController {
                     jobTitle = line.substring("Job Title:".length()).trim();
                 } else if (line.startsWith("Income:")) {
                     income = line.substring("Income:".length()).trim();
+                } else if (line.startsWith("Reference:")) {
+                    details.put("reference", line.substring("Reference:".length()).trim());
+                } else if (line.startsWith("Proof:")) {
+                    details.put("proof", line.substring("Proof:".length()).trim());
+                } else if (line.startsWith("Document:")) {
+                    details.put("document", line.substring("Document:".length()).trim());
                 }
             }
         }
@@ -341,6 +448,7 @@ public class ApplicationController {
 
     // ApplicationFormView & ApplicationFormStep2View methods
     public void initApplicationForm(ApplicationFormView view, int propertyId) {
+        view.lblMoveInDate.setText("Desired Move-in Date (YYYY-MM-DD)");
         LogoLoader.styleRenterSidebar(
                 view,
                 view.pnlSidebar,
@@ -383,12 +491,19 @@ public class ApplicationController {
         }
     }
 
+    // Strict parsing, so 2026-13-45 is rejected instead of rolling over to another date
+    private static Date parseMoveInDate(String dateStr) throws java.text.ParseException {
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd");
+        format.setLenient(false);
+        return format.parse(dateStr.trim());
+    }
+
     public void nextStep(ApplicationFormView view, int propertyId) {
         String dateStr = view.txtMoveInDate.getText();
         
         Date moveInDate = null;
         try {
-            moveInDate = new java.text.SimpleDateFormat("yyyy-MM-dd").parse(dateStr);
+            moveInDate = parseMoveInDate(dateStr);
         } catch (java.text.ParseException ex) {
             JOptionPane.showMessageDialog(view, "Invalid Move-in Date format. Use YYYY-MM-DD.");
             return;
@@ -448,7 +563,7 @@ public class ApplicationController {
         String dateStr = step1View.txtMoveInDate.getText();
         Date moveInDate = null;
         try {
-            moveInDate = new java.text.SimpleDateFormat("yyyy-MM-dd").parse(dateStr);
+            moveInDate = parseMoveInDate(dateStr);
         } catch (java.text.ParseException ex) {
             JOptionPane.showMessageDialog(step2View, "Invalid Move-in Date format. Use YYYY-MM-DD.");
             return;
@@ -462,15 +577,63 @@ public class ApplicationController {
                            "Job Title: " + step2View.txtJobTitle.getText() + "\n" +
                            "Income: " + step2View.txtIncome.getText();
 
+        // Step 3 is optional; its dialog only exists once the renter has opened it
+        ApplicationFormStep3Dialog step3 = step2View.getStep3Dialog();
+        if (step3 != null && !step3.txtReferenceName.getText().trim().isEmpty()) {
+            extraInfo += "\nReference: " + step3.txtReferenceName.getText().trim()
+                    + " | " + step3.txtRelationship.getText().trim()
+                    + " | " + step3.txtReferenceContact.getText().trim();
+        }
+
+        String proofPath = null;
+        String documentPath = null;
+        try {
+            if (!step2View.txtProof.getText().trim().isEmpty()) {
+                proofPath = DocumentStore.save(step2View.txtProof.getText().trim());
+                extraInfo += "\nProof: " + proofPath;
+            }
+            if (step3 != null && !step3.txtDocument.getText().trim().isEmpty()) {
+                documentPath = DocumentStore.save(step3.txtDocument.getText().trim());
+                extraInfo += "\nDocument: " + documentPath;
+            }
+        } catch (java.io.IOException ex) {
+            DocumentStore.delete(proofPath);
+            JOptionPane.showMessageDialog(step2View, "Could not attach the document. " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
         String result = submitApplication(step1View.getPropertyId(), moveInDate, extraInfo);
+        if (!result.equals("SUCCESS")) {
+            DocumentStore.delete(proofPath);
+            DocumentStore.delete(documentPath);
+        }
         
         if (result.equals("SUCCESS")) {
             JOptionPane.showMessageDialog(step2View, "Application submitted successfully!");
+            new MyApplicationView().setVisible(true);
             step2View.dispose();
             step1View.dispose();
         } else {
             JOptionPane.showMessageDialog(step2View, result);
         }
+    }
+
+    public void openStep3(ApplicationFormStep2View step2View) {
+        if (step2View.getStep3Dialog() == null) {
+            ApplicationFormStep3Dialog dialog = new ApplicationFormStep3Dialog(step2View);
+            dialog.btnBrowse.addActionListener(e -> {
+                JFileChooser chooser = new JFileChooser();
+                if (chooser.showOpenDialog(dialog) == JFileChooser.APPROVE_OPTION) {
+                    dialog.txtDocument.setText(chooser.getSelectedFile().getAbsolutePath());
+                }
+            });
+            dialog.btnSubmit.addActionListener(e -> {
+                dialog.setVisible(false);
+                submitApplicationFromStep2(step2View);
+            });
+            step2View.setStep3Dialog(dialog);
+        }
+        step2View.getStep3Dialog().setVisible(true);
     }
 
     public void browseProof(ApplicationFormStep2View view) {
@@ -654,8 +817,13 @@ public class ApplicationController {
         }
         
         // Actions Column
+        ActionButton btnChat = new ActionButton(messageController.getChatLabel(app.getOwnerId()), new Color(60, 110, 113));
+        btnChat.setBounds(890, 12, 80, 30);
+        btnChat.addActionListener(e -> openChat(app.getOwnerId(), app.getOwnerName(), () -> loadMyApplications(view)));
+        row.add(btnChat);
+
         if ("SUBMITTED".equals(app.getAppStatus())) {
-            ActionButton btnWithdraw = new ActionButton("Withdrew", new Color(15, 60, 160));
+            ActionButton btnWithdraw = new ActionButton("Withdraw", new Color(15, 60, 160));
             btnWithdraw.setBounds(790, 12, 90, 30);
             btnWithdraw.addActionListener(e -> {
                 int confirm = JOptionPane.showConfirmDialog(view,

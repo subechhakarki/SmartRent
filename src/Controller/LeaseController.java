@@ -322,12 +322,15 @@ public class LeaseController {
         int userSelection = fileChooser.showSaveDialog(view);
         if (userSelection == JFileChooser.APPROVE_OPTION) {
             File fileToSave = fileChooser.getSelectedFile();
-            generateLeasePDF(lease, fileToSave.getAbsolutePath());
-            JOptionPane.showMessageDialog(view, "Lease PDF successfully saved to:\n" + fileToSave.getAbsolutePath());
+            if (generateLeasePDF(lease, fileToSave.getAbsolutePath())) {
+                JOptionPane.showMessageDialog(view, "Lease PDF successfully saved to:\n" + fileToSave.getAbsolutePath());
+            } else {
+                JOptionPane.showMessageDialog(view, "Could not save the PDF. Check that the file is not open and the folder is writable.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 
-    public static void generateLeasePDF(Lease lease, String destinationPath) {
+    public static boolean generateLeasePDF(Lease lease, String destinationPath) {
         String propertyAddress = "N/A";
         try {
             Model.Property prop = new DAO.PropertyDAO().getPropertyById(lease.getPropertyId());
@@ -417,8 +420,10 @@ public class LeaseController {
             
             document.close();
             System.out.println("Lease PDF successfully generated at: " + destinationPath);
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return false;
         }
     }
 }

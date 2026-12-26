@@ -13,7 +13,7 @@ public class mySQLConnection implements Db {
 
     public static Connection getConnection() {
         try {
-            if (staticConnection == null || staticConnection.isClosed()) {
+            if (staticConnection == null || staticConnection.isClosed() || !staticConnection.isValid(2)) {
                 staticConnection = new mySQLConnection().openConnection();
             }
         } catch (SQLException e) {

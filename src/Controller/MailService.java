@@ -43,6 +43,11 @@ public class MailService {
         properties.put("mail.smtp.auth", config.getProperty("mail.smtp.auth", "false"));
         properties.put("mail.smtp.starttls.enable", config.getProperty("mail.smtp.starttls.enable", "false"));
         
+        // Fail quickly when the mail server cannot be reached
+        properties.put("mail.smtp.connectiontimeout", "10000");
+        properties.put("mail.smtp.timeout", "10000");
+        properties.put("mail.smtp.writetimeout", "10000");
+        
         // Setup session
         Session session;
         boolean auth = "true".equalsIgnoreCase(config.getProperty("mail.smtp.auth", "false"));

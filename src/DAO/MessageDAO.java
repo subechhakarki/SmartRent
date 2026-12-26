@@ -61,6 +61,21 @@ public class MessageDAO {
         return list;
     }
 
+    public int countUnread(int receiverId, int senderId) {
+        Connection conn = mySQLConnection.getConnection();
+        if (conn == null) return 0;
+        String query = "SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND sender_id = ? AND is_read = 0";
+        try (PreparedStatement stmt = conn.prepareStatement(query)) {
+            stmt.setInt(1, receiverId);
+            stmt.setInt(2, senderId);
+            ResultSet rs = stmt.executeQuery();
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return 0;
+    }
+
     public boolean markMessagesAsRead(int receiverId, int senderId) {
         Connection conn = mySQLConnection.getConnection();
         if (conn == null) return true;

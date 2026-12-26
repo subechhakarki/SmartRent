@@ -138,18 +138,44 @@ public class ForgotPasswordView extends javax.swing.JFrame {
 
         Controller.AuthController authController = new Controller.AuthController();
         
-        // Step 1: Send the OTP
-        String otpResult = authController.sendPasswordResetOTP(email);
-        if (otpResult.startsWith("SUCCESS")) {
-            String generatedOtp = "";
-            if (otpResult.contains(":")) {
-                generatedOtp = otpResult.split(":")[1];
+        String passwordProblem = authController.checkNewPassword(newPassword, confirmPassword);
+        if (passwordProblem != null) {
+            JOptionPane.showMessageDialog(this, passwordProblem, "Reset Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        // Step 1: Email the OTP in the background so the window stays responsive
+        btnReset.setEnabled(false);
+        btnReset.setText("Sending code...");
+        new javax.swing.SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() {
+                return authController.sendPasswordResetOTP(email);
             }
+
+            @Override
+            protected void done() {
+                btnReset.setEnabled(true);
+                btnReset.setText("Update Password");
+                String otpResult;
+                try {
+                    otpResult = get();
+                } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+                    otpResult = "Could not send the verification code. Please try again.";
+                }
+                if (isDisplayable()) {
+                    finishReset(authController, otpResult, email, newPassword, confirmPassword);
+                }
+            }
+        }.execute();
+    }//GEN-LAST:event_btnResetActionPerformed
+
+    private void finishReset(Controller.AuthController authController, String otpResult, String email, String newPassword, String confirmPassword) {
+        if (otpResult.equals("SUCCESS")) {
             // Step 2: Show prompt to enter OTP
             String otp = JOptionPane.showInputDialog(
                 this, 
                 "A 6-digit verification code has been sent to " + email + ".\n" +
-                "[DEMO MODE] Verification code: " + generatedOtp + "\n" +
                 "Please enter it below to verify your account:", 
                 "Email Verification", 
                 JOptionPane.QUESTION_MESSAGE
@@ -178,7 +204,7 @@ public class ForgotPasswordView extends javax.swing.JFrame {
         } else {
             JOptionPane.showMessageDialog(this, otpResult, "Reset Error", JOptionPane.ERROR_MESSAGE);
         }
-    }//GEN-LAST:event_btnResetActionPerformed
+    }
 
     private void btnBackActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBackActionPerformed
         new LoginView().setVisible(true);

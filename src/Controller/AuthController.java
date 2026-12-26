@@ -18,7 +18,7 @@ public class AuthController {
     }
 
     public void login(LoginView view) {
-        String email = view.txtUsername.getText();
+        String email = view.txtUsername.getText().trim();
         String password = new String(view.txtPassword.getPassword());
 
         if (email.isEmpty() || email.equals("Enter your email") || password.isEmpty()) {
@@ -74,8 +74,14 @@ public class AuthController {
 
         // Check Lockout
         if (user.getLockedUntil() != null && user.getLockedUntil().after(new Date())) {
-            long remainingMinutes = (user.getLockedUntil().getTime() - System.currentTimeMillis()) / 60000;
+            long remainingMinutes = (user.getLockedUntil().getTime() - System.currentTimeMillis()) / 60000 + 1;
             return "Account locked. Try again in " + remainingMinutes + " minutes.";
+        }
+
+        // An expired lock starts a fresh set of attempts
+        if (user.getLockedUntil() != null) {
+            userDAO.resetLoginAttempts(user.getUserId());
+            user.setLoginAttempts(0);
         }
 
         // Check password (using BCrypt.checkpw with a plain text fallback)
@@ -119,6 +125,9 @@ public class AuthController {
 
     
     public String registerRenter(String fullName, String email, String password, String confirmPassword) {
+        if (password != null && !password.equals(confirmPassword)) {
+            return "Passwords do not match.";
+        }
         return registerRenter(fullName, email, "", password, "", 0.0);
     }
 
@@ -170,6 +179,15 @@ public class AuthController {
         return success ? "SUCCESS" : "Registration failed due to a system error.";
     }
 
+    /** Returns null when the new password is acceptable, otherwise the problem. */
+    public String checkNewPassword(String newPassword, String confirmPassword) {
+        if (!ValidationUtil.isValidPassword(newPassword)) {
+            return "Password must be at least 8 characters.";
+        }
+        return newPassword.equals(confirmPassword) ? null : "Passwords do not match.";
+    }
+
+    /** Emails a reset code. Waits for the mail server, so call it off the UI thread. */
     public String sendPasswordResetOTP(String email) {
         if (database.mySQLConnection.getConnection() == null) {
             return "Database connection offline. Please check your MySQL server configuration.";
@@ -195,9 +213,11 @@ public class AuthController {
 
         boolean saved = userDAO.storeOTP(email, otpCode, expiry);
         if (saved) {
-            // Send email in a background thread to prevent UI freezing
-            new Thread(() -> MailService.sendOTP(email, otpCode)).start();
-            return "SUCCESS:" + otpCode;
+            if (MailService.sendOTP(email, otpCode)) {
+                return "SUCCESS";
+            }
+            userDAO.clearOTP(email);
+            return "Could not send the verification email. Please check the mail settings in mail_config.properties.";
         }
         return "Failed to generate verification code due to a database error.";
     }

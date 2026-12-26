@@ -1,2 +1,5 @@
 /dist/
 /build/
+/leases/
+/uploaded_documents/
+/uploaded_images/
