@@ -51,7 +51,7 @@ You need JDK 25, MySQL and NetBeans.
 3. Set your own MySQL username and password in `src/database/mySQLConnection.java` and `src/database/OwnerDBConnection.java`.
 4. Open the project in NetBeans and run it. The main class is `smartrent.SmartRent`.
 
-Password recovery emails use a local test mail server by default (`localhost:1025`). To send real emails, change the settings in `mail_config.properties`. Do not commit real email passwords.
+Password recovery emails the code, so a mail server must be running. By default the app looks for a local test server (`localhost:1025`). To send real emails, change the settings in `mail_config.properties`. Do not commit real email passwords.
 
 ## My role
 

@@ -12,6 +12,10 @@ public class ApplicationFormStep2View extends javax.swing.JFrame {
     private ApplicationController applicationController;
     private int propertyId;
     private ApplicationFormView step1View;
+    private ApplicationFormStep3Dialog step3Dialog;
+
+    public ApplicationFormStep3Dialog getStep3Dialog() { return step3Dialog; }
+    public void setStep3Dialog(ApplicationFormStep3Dialog step3Dialog) { this.step3Dialog = step3Dialog; }
 
     public ApplicationFormView getStep1View() { return step1View; }
 
@@ -91,7 +95,7 @@ public class ApplicationFormStep2View extends javax.swing.JFrame {
         lblHeader.setBounds(135, 20, 400, 40);
 
         lblSteps.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        lblSteps.setText("<html>1. Personal Details &gt; <font color='#1E5CF0'><b>2. Employment &amp; Income</b></font></html>");
+        lblSteps.setText("<html>1. Personal Details &gt; <font color='#1E5CF0'><b>2. Employment &amp; Income</b></font> &gt; 3. Reference &amp; Documents</html>");
         getContentPane().add(lblSteps);
         lblSteps.setBounds(135, 70, 600, 30);
 
@@ -257,7 +261,7 @@ public class ApplicationFormStep2View extends javax.swing.JFrame {
     }//GEN-LAST:event_btnBackActionPerformed
 
     private void btnNextActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNextActionPerformed
-        JOptionPane.showMessageDialog(this, "Step 3 (Reference & Documents) coming soon!");
+        applicationController.openStep3(this);
     }//GEN-LAST:event_btnNextActionPerformed
 
     private void btnSubmitActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnSubmitActionPerformed

@@ -40,6 +40,13 @@ public class MessageController {
         return messageDAO.sendMessage(m);
     }
 
+    /** Label for a button that opens the chat, with the number of unread messages. */
+    public String getChatLabel(int otherUserId) {
+        User currentUser = SessionService.getInstance().getCurrentUser();
+        int unread = currentUser == null ? 0 : messageDAO.countUnread(currentUser.getUserId(), otherUserId);
+        return unread > 0 ? "Chat (" + unread + ")" : "Chat";
+    }
+
     public void initMessagingView(MessagingView view, int otherUserId, String otherUserName) {
         view.lblChatWith.setText("Chat with " + otherUserName);
         loadHistory(view, otherUserId);

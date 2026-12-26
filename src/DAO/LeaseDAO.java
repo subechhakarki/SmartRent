@@ -92,6 +92,22 @@ public class LeaseDAO {
         return list;
     }
 
+    public boolean updateLeaseTerms(int leaseId, int ownerId, java.util.Date endDate, String terms) {
+        Connection conn = mySQLConnection.getConnection();
+        if (conn == null) return false;
+        String query = "UPDATE leases SET end_date = ?, terms = ? WHERE lease_id = ? AND owner_id = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(query)) {
+            stmt.setDate(1, new java.sql.Date(endDate.getTime()));
+            stmt.setString(2, terms);
+            stmt.setInt(3, leaseId);
+            stmt.setInt(4, ownerId);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
     private Lease mapResultSetToLease(ResultSet rs) throws SQLException {
         Lease l = new Lease();
         l.setLeaseId(rs.getInt("lease_id"));

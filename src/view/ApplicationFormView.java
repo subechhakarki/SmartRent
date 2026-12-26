@@ -84,7 +84,7 @@ public class ApplicationFormView extends javax.swing.JFrame {
         lblHeader.setBounds(135, 20, 400, 40);
 
         lblSteps.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
-        lblSteps.setText("<html><font color='#1E5CF0'><b>1. Personal Details</b></font> &gt; 2. Employment &amp; Income </html>");
+        lblSteps.setText("<html><font color='#1E5CF0'><b>1. Personal Details</b></font> &gt; 2. Employment &amp; Income &gt; 3. Reference &amp; Documents</html>");
         getContentPane().add(lblSteps);
         lblSteps.setBounds(135, 70, 600, 30);
 

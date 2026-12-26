@@ -24,7 +24,7 @@ public class ApplicationDetailsView extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void initCustomComponents(Map<String, String> details) {
-        setSize(550, 520);
+        setSize(550, 660);
         getContentPane().setBackground(Color.WHITE);
 
         JLabel lblHeader = new JLabel("Rental Application Details");
@@ -84,6 +84,17 @@ public class ApplicationDetailsView extends javax.swing.JFrame {
         add(pnlEmployment);
         y += 120;
 
+        // References & Documents Panel
+        JPanel pnlReferences = new JPanel(null);
+        pnlReferences.setBackground(new Color(247, 250, 252));
+        pnlReferences.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(226, 232, 240)), "References & Documents"));
+        pnlReferences.setBounds(20, y, 490, 120);
+        addLabelValue(pnlReferences, "Reference:", details.getOrDefault("reference", "N/A"), 15, 25, 200, 20);
+        addDocument(pnlReferences, "Income Proof:", details.get("proof"), 53);
+        addDocument(pnlReferences, "Document:", details.get("document"), 83);
+        add(pnlReferences);
+        y += 130;
+
         JButton btnClose = new JButton("Close");
         btnClose.setBackground(new Color(43, 108, 176));
         btnClose.setForeground(Color.WHITE);
@@ -93,6 +104,23 @@ public class ApplicationDetailsView extends javax.swing.JFrame {
         add(btnClose);
         
         setLocationRelativeTo(null);
+    }
+
+    private void addDocument(JPanel panel, String labelText, String path, int y) {
+        java.io.File file = Controller.DocumentStore.find(path);
+        addLabelValue(panel, labelText, file != null ? "" : "Not provided", 15, y, 200, 24);
+        if (file == null) return;
+        JButton btnOpen = new JButton("Open");
+        btnOpen.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        btnOpen.setBounds(135, y, 80, 24);
+        btnOpen.addActionListener(e -> {
+            try {
+                Desktop.getDesktop().open(file);
+            } catch (java.io.IOException | UnsupportedOperationException ex) {
+                JOptionPane.showMessageDialog(this, "Could not open the document.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+        panel.add(btnOpen);
     }
 
     private void addLabelValue(JPanel panel, String labelText, String valueText, int x, int y, int width, int height) {
