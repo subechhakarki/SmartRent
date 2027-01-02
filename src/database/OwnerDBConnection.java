@@ -11,7 +11,6 @@ package database;
 
  
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
  
 public class OwnerDBConnection {
@@ -20,14 +19,7 @@ public class OwnerDBConnection {
  
     public Connection openConnection() {
         try {
-            String username = "root";
-            String password = "1234";
-            String database = "smartrent";
-            connection = DriverManager.getConnection(
-                    "jdbc:mysql://127.0.0.1:3306/" + database,
-                    username,
-                    password
-            );
+            connection = DbConfig.connect();
             if (connection == null) {
                 System.out.println("No connection");
             } else {

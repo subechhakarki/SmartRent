@@ -1,7 +1,6 @@
 package database;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -26,15 +25,7 @@ public class mySQLConnection implements Db {
     public Connection openConnection() {
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
-            String username = "root";
-            String password = "subu123";
-            String database = "SmartRent"; 
-
-            connection = DriverManager.getConnection(
-                    "jdbc:mysql://localhost:3306/" + database,
-                    username,
-                    password
-            );
+            connection = DbConfig.connect();
 
             if (connection == null) {
                 System.out.println("No connection");

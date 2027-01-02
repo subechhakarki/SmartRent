@@ -54,7 +54,7 @@ You need JDK 25, MySQL and NetBeans.
    git clone https://github.com/subechhakarki/SmartRent.git
    ```
 2. Run `schema.sql` in MySQL. It creates the `SmartRent` database and a demo admin account. **It also drops any existing SmartRent tables.**
-3. Set your own MySQL username and password in `src/database/mySQLConnection.java` and `src/database/OwnerDBConnection.java`. Do not commit them.
+3. Copy `db_config.example.properties` to `db_config.properties` and set your own MySQL username and password in it. Git ignores this file, so your password stays on your computer.
 4. Open the project in NetBeans and run it. The main class is `smartrent.SmartRent`.
 
 The demo admin login is written in the comments of `schema.sql`. Change it before using the app for anything real.
